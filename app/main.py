@@ -108,6 +108,13 @@ def create_app() -> FastAPI:
         try:
             response = await call_next(request)
             code = response.status_code
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            if request.url.path in ("/", "/static/index.html"):
+                response.headers["Content-Security-Policy"] = (
+                    "default-src 'self'; script-src 'self'; style-src 'self'; "
+                    "connect-src 'self'; object-src 'none'; base-uri 'none'; "
+                    "frame-ancestors 'none'; form-action 'self'"
+                )
             return response
         finally:
             path = request.url.path

@@ -16,7 +16,7 @@
         <div class="intro"><p class="eyebrow">ОБЩАЕМСЯ И ДЕЛИМСЯ ОПЫТОМ</p><h1>Есть о чём поговорить</h1><p>Найдите интересную тему или начните своё обсуждение.</p></div>
         <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
         <div class="layout">
-            <section aria-labelledby="topics-heading">
+            <section id="list-panel" aria-labelledby="topics-heading">
                 <div class="section-heading"><h2 id="topics-heading">Темы форума</h2><button id="refresh" type="button" class="secondary">Обновить</button></div>
                 <form id="search-form" class="search" role="search">
                     <label class="sr-only" for="search">Поиск по названию</label>
@@ -26,6 +26,24 @@
                 <p id="list-state" class="muted" role="status"></p>
                 <div id="topics" class="topics"></div>
                 <nav class="pagination" aria-label="Страницы списка"><button id="previous" class="secondary" type="button">← Назад</button><span id="page"></span><button id="next" class="secondary" type="button">Далее →</button></nav>
+            </section>
+            <section id="detail-panel" aria-labelledby="detail-heading" hidden>
+                <div class="section-heading"><a href="#">← Все темы</a><button id="detail-refresh" type="button" class="secondary">Обновить тему</button></div>
+                <h2 id="detail-heading">Обсуждение темы</h2>
+                <p id="detail-state" class="muted" role="status"></p>
+                <div id="detail-topic"></div>
+                <section id="discussion" hidden>
+                    <h2 class="messages-heading">Сообщения</h2>
+                    <p id="messages-state" class="muted" role="status"></p>
+                    <div id="messages" class="topics"></div>
+                    <p id="message-hint" class="muted"></p>
+                    <form id="message-form" class="panel" novalidate hidden>
+                        <h3>Добавить сообщение</h3>
+                        <label for="message-author">Имя автора</label><input id="message-author" name="author" maxlength="100" required>
+                        <label for="message-text">Текст сообщения</label><textarea id="message-text" name="text" rows="5" maxlength="5000" required></textarea>
+                        <button type="submit">Отправить сообщение</button>
+                    </form>
+                </section>
             </section>
             <aside>
                 <section id="auth-panel" class="panel" aria-labelledby="auth-heading">
@@ -51,6 +69,16 @@
             </aside>
         </div>
     </main>
+    <dialog id="edit-dialog" aria-labelledby="edit-heading">
+        <form id="edit-form" novalidate>
+            <h2 id="edit-heading">Редактирование темы</h2>
+            <label for="edit-title">Название</label><input id="edit-title" name="title" maxlength="200" required>
+            <label for="edit-author">Автор</label><input id="edit-author" name="author" maxlength="100" required>
+            <label for="edit-status">Статус</label><select id="edit-status" name="status"><option value="open">Открыта</option><option value="closed">Закрыта</option></select>
+            <p id="edit-error" class="notice error" role="alert" hidden></p>
+            <div class="actions"><button type="submit">Сохранить</button><button id="edit-cancel" type="button" class="secondary">Отмена</button></div>
+        </form>
+    </dialog>
     <footer>Форум · Лабораторная работа №4</footer>
 </body>
 </html>

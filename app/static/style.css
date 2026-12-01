@@ -46,3 +46,14 @@ label { display: block; margin: 16px 0 7px; font-size: 14px; font-weight: 600; }
 footer { color: #586c66; font-size: 12px; border-top: 1px solid #dbe3df; margin-top: 28px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } .header, main, footer { padding: 20px; } .intro { padding: 20px 0; } .header > a:last-child { font-size: 12px; } }
+
+textarea, select { font: inherit; border-radius: 8px; width: 100%; border: 1px solid #b8c9c1; padding: 11px 12px; background: white; color: inherit; }
+textarea { resize: vertical; }
+textarea:focus, select:focus { outline: 2px solid #278976; outline-offset: 2px; }
+dialog { width: min(500px, calc(100% - 32px)); max-height: calc(100% - 40px); overflow: auto; border: 1px solid #dbe3df; border-radius: 12px; padding: 26px; color: inherit; }
+dialog::backdrop { background: rgb(20 39 32 / 45%); }
+.messages-heading { margin-top: 30px; }
+.message-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+#detail-topic h3, #messages h3 { overflow-wrap: anywhere; }
+#message-form { margin-top: 20px; }
+#message-form > button { margin-top: 16px; }

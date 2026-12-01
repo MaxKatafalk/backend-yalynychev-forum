@@ -3,6 +3,10 @@ let currentUser = null;
 let offset = 0;
 let search = "";
 let listRequest = 0;
+let detailRequest = 0;
+let activeTopic = null;
+let editingId = null;
+const editDialog = document.querySelector("#edit-dialog");
 const limit = 10;
 const topics = document.querySelector("#topics");
 const notice = document.querySelector("#notice");
@@ -19,6 +23,8 @@ function updateAccount() {
     document.querySelector("#create-panel").hidden = currentUser === null;
     document.querySelector("#profile-name").textContent = currentUser ? currentUser.username : "";
     document.querySelector("#profile-role").textContent = currentUser && currentUser.role === "admin" ? "Администратор" : "Пользователь";
+    updateMessageForm();
+    if (!currentUser && editDialog.open) editDialog.close();
 }
 
 async function api(path, options = {}) {
@@ -37,7 +43,7 @@ async function api(path, options = {}) {
             token = "";
             currentUser = null;
             updateAccount();
-            topics.querySelectorAll("button").forEach(button => button.remove());
+            document.querySelectorAll(".topic .actions").forEach(actions => actions.remove());
         }
         const messages = {
             400: "Проверьте заполненные поля",
@@ -66,7 +72,10 @@ function renderTopic(topic) {
     badge.textContent = topic.status === "closed" ? "Закрыта" : "Открыта";
     meta.append(number, badge);
     const title = document.createElement("h3");
-    title.textContent = topic.title;
+    const link = document.createElement("a");
+    link.href = "#topic=" + topic.id;
+    link.textContent = topic.title;
+    title.append(link);
     const author = document.createElement("p");
     author.className = "muted";
     author.textContent = "Автор: " + topic.author;
@@ -74,6 +83,12 @@ function renderTopic(topic) {
     if (currentUser && (topic.owner_id === currentUser.id || currentUser.role === "admin")) {
         const actions = document.createElement("div");
         actions.className = "actions";
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.className = "secondary";
+        editButton.textContent = "Редактировать";
+        editButton.addEventListener("click", () => openEditor(topic));
+        actions.append(editButton);
         const button = document.createElement("button");
         button.type = "button";
         button.className = "secondary danger";
@@ -83,7 +98,8 @@ function renderTopic(topic) {
             button.disabled = true;
             try {
                 await api("/api/topics/" + topic.id, { method: "DELETE" });
-                await loadTopics();
+                if (location.hash) location.hash = "";
+                else await loadTopics();
                 showNotice("Тема удалена.");
             } catch (error) {
                 showNotice(error.message, true);
@@ -139,8 +155,9 @@ document.querySelector("#auth-form").addEventListener("submit", async event => {
         currentUser = await api("/auth/me");
         form.reset();
         document.querySelector("#author").value = currentUser.username;
+        document.querySelector("#message-author").value = currentUser.username;
         updateAccount();
-        await loadTopics();
+        await showPage();
         showNotice(register ? "Аккаунт создан. Вы вошли в форум." : "Вы вошли в форум.");
     } catch (error) {
         token = "";
@@ -157,8 +174,9 @@ document.querySelector("#logout").addEventListener("click", () => {
     token = "";
     currentUser = null;
     document.querySelector("#create-form").reset();
+    document.querySelector("#message-form").reset();
     updateAccount();
-    loadTopics();
+    showPage();
     showNotice("Вы вышли из аккаунта.");
 });
 
@@ -168,7 +186,7 @@ document.querySelector("#create-form").addEventListener("submit", async event =>
     const button = form.querySelector("button");
     button.disabled = true;
     try {
-        await api("/api/topics", {
+        const created = await api("/api/topics", {
             method: "POST",
             body: JSON.stringify({ title: form.elements.title.value, author: form.elements.author.value }),
         });
@@ -176,7 +194,7 @@ document.querySelector("#create-form").addEventListener("submit", async event =>
         offset = 0;
         search = "";
         document.querySelector("#search").value = "";
-        await loadTopics();
+        location.hash = "topic=" + created.id;
         showNotice("Тема создана.");
     } catch (error) {
         showNotice(error.message, true);
@@ -194,5 +212,131 @@ document.querySelector("#search-form").addEventListener("submit", event => {
 document.querySelector("#refresh").addEventListener("click", () => loadTopics());
 document.querySelector("#previous").addEventListener("click", () => { offset = Math.max(0, offset - limit); loadTopics(); });
 document.querySelector("#next").addEventListener("click", () => { offset += limit; loadTopics(); });
+function updateMessageForm() {
+    const canWrite = currentUser !== null && activeTopic !== null && activeTopic.status === "open";
+    document.querySelector("#message-form").hidden = !canWrite;
+    document.querySelector("#message-hint").textContent = activeTopic && activeTopic.status === "closed"
+        ? "Тема закрыта. Добавлять сообщения нельзя."
+        : currentUser ? "" : "Войдите, чтобы добавить сообщение.";
+}
+
+function openEditor(topic) {
+    editingId = topic.id;
+    const form = document.querySelector("#edit-form");
+    form.elements.title.value = topic.title;
+    form.elements.author.value = topic.author;
+    form.elements.status.value = topic.status;
+    document.querySelector("#edit-error").hidden = true;
+    editDialog.showModal();
+}
+
+function renderMessage(message) {
+    const card = document.createElement("article");
+    card.className = "topic";
+    const author = document.createElement("h3");
+    author.textContent = message.author;
+    const date = document.createElement("p");
+    date.className = "hint";
+    date.textContent = new Date(message.created_at).toLocaleString("ru-RU");
+    const text = document.createElement("p");
+    text.className = "message-text";
+    text.textContent = message.text;
+    card.append(author, date, text);
+    return card;
+}
+
+async function loadDetail(id) {
+    const request = ++detailRequest;
+    const state = document.querySelector("#detail-state");
+    state.textContent = "Загружаем тему…";
+    document.querySelector("#detail-topic").replaceChildren();
+    document.querySelector("#discussion").hidden = true;
+    activeTopic = null;
+    updateMessageForm();
+    try {
+        const topic = await api("/api/topics/" + id);
+        const messages = await api("/api/topics/" + id + "/messages");
+        if (request !== detailRequest) return;
+        activeTopic = topic;
+        document.querySelector("#detail-topic").replaceChildren(renderTopic(topic));
+        document.querySelector("#messages").replaceChildren(...messages.map(renderMessage));
+        document.querySelector("#messages-state").textContent = messages.length ? "Сообщений: " + messages.length : "Сообщений пока нет. Начните обсуждение!";
+        state.textContent = "";
+        document.querySelector("#discussion").hidden = false;
+        updateMessageForm();
+    } catch (error) {
+        if (request !== detailRequest) return;
+        state.textContent = error.message;
+        showNotice(error.message, true);
+    }
+}
+
+async function showPage() {
+    const match = /^#topic=([1-9][0-9]*)$/.exec(location.hash);
+    const isDetail = location.hash !== "" && location.hash !== "#";
+    document.querySelector("#list-panel").hidden = isDetail;
+    document.querySelector("#detail-panel").hidden = !isDetail;
+    if (isDetail && match) {
+        await loadDetail(match[1]);
+    } else {
+        detailRequest++;
+        activeTopic = null;
+        document.querySelector("#discussion").hidden = true;
+        document.querySelector("#detail-topic").replaceChildren();
+        updateMessageForm();
+        if (isDetail) document.querySelector("#detail-state").textContent = "Некорректный адрес темы. Вернитесь к списку.";
+        else await loadTopics();
+    }
+}
+
+document.querySelector("#edit-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("button[type=submit]");
+    button.disabled = true;
+    try {
+        await api("/api/topics/" + editingId, {
+            method: "PATCH",
+            body: JSON.stringify({ title: form.elements.title.value, author: form.elements.author.value, status: form.elements.status.value }),
+        });
+        editDialog.close();
+        await showPage();
+        showNotice("Изменения сохранены.");
+    } catch (error) {
+        const message = document.querySelector("#edit-error");
+        message.textContent = error.message;
+        message.hidden = false;
+        showNotice(error.message, true);
+    } finally {
+        button.disabled = false;
+    }
+});
+document.querySelector("#edit-cancel").addEventListener("click", () => editDialog.close());
+document.querySelector("#detail-refresh").addEventListener("click", () => showPage());
+document.querySelector("#message-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!activeTopic) return;
+    const id = activeTopic.id;
+    const form = event.currentTarget;
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+        await api("/api/topics/" + id + "/messages", {
+            method: "POST",
+            body: JSON.stringify({ author: form.elements.author.value, text: form.elements.text.value }),
+        });
+        form.elements.text.value = "";
+        if (location.hash === "#topic=" + id) await loadDetail(id);
+        showNotice("Сообщение добавлено.");
+    } catch (error) {
+        showNotice(error.message, true);
+    } finally {
+        button.disabled = false;
+    }
+});
+window.addEventListener("hashchange", () => {
+    notice.hidden = true;
+    showPage();
+});
 updateAccount();
-loadTopics();
+showPage();
