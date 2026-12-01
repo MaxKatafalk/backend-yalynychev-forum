@@ -120,7 +120,7 @@ async function loadTopics() {
     document.querySelector("#previous").disabled = true;
     document.querySelector("#next").disabled = true;
     try {
-        const params = new URLSearchParams({ limit, offset });
+        const params = new URLSearchParams({ limit, offset, order: "desc" });
         if (search) params.set("q", search);
         const data = await api("/api/topics?" + params);
         if (request !== listRequest) return;
@@ -245,14 +245,16 @@ function renderMessage(message) {
     return card;
 }
 
-async function loadDetail(id) {
+async function loadDetail(id, background = false) {
     const request = ++detailRequest;
     const state = document.querySelector("#detail-state");
-    state.textContent = "Загружаем тему…";
-    document.querySelector("#detail-topic").replaceChildren();
-    document.querySelector("#discussion").hidden = true;
-    activeTopic = null;
-    updateMessageForm();
+    if (!background) {
+        state.textContent = "Загружаем тему…";
+        document.querySelector("#detail-topic").replaceChildren();
+        document.querySelector("#discussion").hidden = true;
+        activeTopic = null;
+        updateMessageForm();
+    }
     try {
         const topic = await api("/api/topics/" + id);
         const messages = await api("/api/topics/" + id + "/messages");
@@ -267,6 +269,10 @@ async function loadDetail(id) {
     } catch (error) {
         if (request !== detailRequest) return;
         state.textContent = error.message;
+        activeTopic = null;
+        document.querySelector("#detail-topic").replaceChildren();
+        document.querySelector("#discussion").hidden = true;
+        updateMessageForm();
         showNotice(error.message, true);
     }
 }
@@ -334,9 +340,44 @@ document.querySelector("#message-form").addEventListener("submit", async event =
         button.disabled = false;
     }
 });
-window.addEventListener("hashchange", () => {
-    notice.hidden = true;
-    showPage();
+window.addEventListener("hashchange", () => showPage());
+
+let updateTimer;
+let eventSource;
+
+function refreshPage() {
+    const match = /^#topic=([1-9][0-9]*)$/.exec(location.hash);
+    if (match) loadDetail(match[1], true);
+    else if (!location.hash || location.hash === "#") loadTopics();
+}
+
+function connectEvents() {
+    eventSource = new EventSource("/api/events");
+    const state = document.querySelector("#live-state");
+    eventSource.onopen = () => {
+        state.textContent = "● Обновления подключены. Новые темы и сообщения появляются автоматически.";
+        refreshPage();
+    };
+    eventSource.onerror = () => {
+        state.textContent = "Связь с обновлениями потеряна. Переподключаемся…";
+    };
+    eventSource.onmessage = event => {
+        const data = JSON.parse(event.data);
+        const match = /^#topic=([1-9][0-9]*)$/.exec(location.hash);
+        if (match && Number(match[1]) !== data.topic_id) return;
+        if (!match && data.action === "message") return;
+        clearTimeout(updateTimer);
+        updateTimer = setTimeout(refreshPage, 150);
+    };
+}
+
+window.addEventListener("pagehide", () => {
+    clearTimeout(updateTimer);
+    eventSource.close();
+});
+window.addEventListener("pageshow", event => {
+    if (event.persisted) connectEvents();
 });
 updateAccount();
 showPage();
+connectEvents();

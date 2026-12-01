@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from pathlib import Path as FilePath
 from time import perf_counter
@@ -6,7 +7,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -14,6 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .auth import authenticate, create_access_token, get_current_user
 from .database import get_db
+from .events import ForumEvents
 from .models import Topic as TopicRecord
 from .models import User
 from .schemas import (
@@ -94,6 +96,7 @@ def create_app() -> FastAPI:
         responses={400: {"model": ErrorResponse, "description": "Ошибка валидации"}},
     )
 
+    events = ForumEvents()
     static_dir = FilePath(__file__).resolve().parent / "static"
     application.mount("/static", StaticFiles(directory=static_dir), name="static")
 
@@ -138,6 +141,27 @@ def create_app() -> FastAPI:
         if not isinstance(detail, dict) or "error" not in detail:
             detail = {"error": str(detail), "field": "path"}
         return JSONResponse(status_code=exc.status_code, content=detail, headers=exc.headers)
+
+    @application.get("/api/events", tags=["Обновления"], summary="События форума через SSE")
+    async def forum_events(request: Request):
+        async def stream():
+            version = events.current_version()
+            yield "retry: 2000\n: connected\n\n"
+            heartbeat = 0
+            while not await request.is_disconnected():
+                for number, data in events.after(version):
+                    yield f"id: {number}\ndata: {data}\n\n"
+                    version = number
+                heartbeat += 1
+                if heartbeat >= 20:
+                    yield ": keep-alive\n\n"
+                    heartbeat = 0
+                await asyncio.sleep(0.5)
+
+        return StreamingResponse(
+            stream(), media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @application.get("/health", response_model=HealthResponse, tags=["Состояние"], summary="Проверка сервиса")
     def health():
@@ -192,6 +216,7 @@ def create_app() -> FastAPI:
         user: User = Depends(get_current_user), db: Session = Depends(get_db),
     ):
         topic = TopicStore(db).create(data, user.id)
+        events.publish("created", topic.id, topic.title)
         response.headers["Location"] = f"/api/topics/{topic.id}"
         return topic
 
@@ -226,7 +251,9 @@ def create_app() -> FastAPI:
         },
     )
     def update_topic(data: TopicPatch, topic: TopicRecord = Depends(get_owned_topic), db: Session = Depends(get_db)):
-        return TopicStore(db).update(topic, data)
+        updated = TopicStore(db).update(topic, data)
+        events.publish("updated", updated.id, updated.title)
+        return updated
 
     @application.delete(
         "/api/topics/{topic_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response,
@@ -239,7 +266,9 @@ def create_app() -> FastAPI:
         },
     )
     def delete_topic(topic: TopicRecord = Depends(get_owned_topic), db: Session = Depends(get_db)):
+        topic_id = topic.id
         TopicStore(db).delete(topic)
+        events.publish("deleted", topic_id)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     @application.post(
@@ -264,7 +293,9 @@ def create_app() -> FastAPI:
         if topic.status == "closed":
             db.rollback()
             raise HTTPException(status_code=409, detail=CLOSED_TOPIC)
-        return MessageStore(db).create(topic_id, data, user.id)
+        message = MessageStore(db).create(topic_id, data, user.id)
+        events.publish("message", topic_id)
+        return message
 
     @application.get(
         "/api/topics/{topic_id}/messages", response_model=list[Message],
