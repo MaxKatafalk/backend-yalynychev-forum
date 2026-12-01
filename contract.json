@@ -1,5 +1,18 @@
 {
   "base_url": "http://localhost:8000",
+  "frontend_url": "http://localhost:8000",
+  "realtime": {"type": "sse", "path": "/api/events"},
+  "auth": {
+    "scheme": "basic",
+    "register_path": "/auth/register",
+    "me_path": "/auth/me",
+    "login_path": "/auth/login",
+    "token_field": "access_token",
+    "login_field": "username",
+    "password_field": "password",
+    "owner_field": "owner_id",
+    "admin": {"username": "backcheck_admin", "password": "admin-test-pass"}
+  },
   "resource": "topics",
   "id_field": "id",
   "missing_id": "999999",
