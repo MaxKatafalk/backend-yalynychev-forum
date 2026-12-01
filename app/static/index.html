@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Форум</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+    <header class="header">
+        <a class="brand" href="/">Форум<span>Место для обсуждений</span></a>
+        <a href="/docs">Документация API ↗</a>
+    </header>
+    <main>
+        <div class="intro"><p class="eyebrow">ОБЩАЕМСЯ И ДЕЛИМСЯ ОПЫТОМ</p><h1>Есть о чём поговорить</h1><p>Найдите интересную тему или начните своё обсуждение.</p></div>
+        <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+        <div class="layout">
+            <section aria-labelledby="topics-heading">
+                <div class="section-heading"><h2 id="topics-heading">Темы форума</h2><button id="refresh" type="button" class="secondary">Обновить</button></div>
+                <form id="search-form" class="search" role="search">
+                    <label class="sr-only" for="search">Поиск по названию</label>
+                    <input id="search" name="q" type="search" maxlength="200" placeholder="Поиск по названию темы">
+                    <button type="submit">Найти</button>
+                </form>
+                <p id="list-state" class="muted" role="status"></p>
+                <div id="topics" class="topics"></div>
+                <nav class="pagination" aria-label="Страницы списка"><button id="previous" class="secondary" type="button">← Назад</button><span id="page"></span><button id="next" class="secondary" type="button">Далее →</button></nav>
+            </section>
+            <aside>
+                <section id="auth-panel" class="panel" aria-labelledby="auth-heading">
+                    <p class="eyebrow">ВАШ АККАУНТ</p><h2 id="auth-heading">Присоединяйтесь</h2>
+                    <p class="muted">Войдите, чтобы создавать темы и участвовать в обсуждении.</p>
+                    <form id="auth-form">
+                        <label for="username">Логин</label><input id="username" name="username" autocomplete="username" maxlength="64" required>
+                        <label for="password">Пароль</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+                        <div class="actions"><button type="submit">Войти</button><button type="submit" name="action" value="register" class="secondary">Регистрация</button></div>
+                    </form>
+                    <p class="hint">Для регистрации: логин из латинских букв, цифр, точки, дефиса или подчёркивания; пароль от 8 символов.</p>
+                </section>
+                <section id="profile-panel" class="panel" hidden><p class="eyebrow">ВЫ ВОШЛИ КАК</p><h2 id="profile-name"></h2><p id="profile-role" class="muted"></p><button id="logout" type="button" class="secondary">Выйти</button></section>
+                <section id="create-panel" class="panel" aria-labelledby="create-heading" hidden>
+                    <h2 id="create-heading">Новая тема</h2>
+                    <form id="create-form" novalidate>
+                        <label for="title">Название темы</label><input id="title" name="title" maxlength="200" required>
+                        <label for="author">Имя автора</label><input id="author" name="author" maxlength="100" required>
+                        <button type="submit">Создать тему</button>
+                    </form>
+                </section>
+                <p class="hint">Читать темы можно без входа. Удалять темы может их владелец или администратор.</p>
+            </aside>
+        </div>
+    </main>
+    <footer>Форум · Лабораторная работа №4</footer>
+</body>
+</html>

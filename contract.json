@@ -1,5 +1,6 @@
 {
   "base_url": "http://localhost:8000",
+  "frontend_url": "http://localhost:8000",
   "auth": {
     "scheme": "basic",
     "register_path": "/auth/register",

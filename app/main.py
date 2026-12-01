@@ -1,11 +1,13 @@
 import logging
+from pathlib import Path as FilePath
 from time import perf_counter
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -83,14 +85,21 @@ def get_owned_topic(
 
 def create_app() -> FastAPI:
     application = FastAPI(
-        title="Форум — лабораторная 3",
-        version="3.0.0",
+        title="Форум — лабораторная 4",
+        version="4.0.0",
         description=(
             "CRUD тем форума и сообщения внутри тем. Данные хранятся в SQLite и сохраняются после перезапуска. "
             "Статусы: open — открыта, closed — закрыта. "
         ),
         responses={400: {"model": ErrorResponse, "description": "Ошибка валидации"}},
     )
+
+    static_dir = FilePath(__file__).resolve().parent / "static"
+    application.mount("/static", StaticFiles(directory=static_dir), name="static")
+
+    @application.get("/", include_in_schema=False)
+    def forum_page():
+        return FileResponse(static_dir / "index.html")
 
     @application.middleware("http")
     async def log_request(request: Request, call_next):
