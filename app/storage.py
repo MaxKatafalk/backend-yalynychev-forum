@@ -29,7 +29,8 @@ class TopicStore:
             statement = statement.where(Topic.status == query.status)
         if query.q is not None:
             statement = statement.where(func.casefold(Topic.title).contains(query.q.casefold(), autoescape=True))
-        statement = statement.order_by(Topic.id).offset(query.offset).limit(query.limit)
+        order = Topic.id.desc() if query.order == "desc" else Topic.id.asc()
+        statement = statement.order_by(order).offset(query.offset).limit(query.limit)
         return self.db.scalars(statement).all()
 
     def stats(self):
