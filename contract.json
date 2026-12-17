@@ -1,5 +1,11 @@
 {
   "base_url": "http://localhost:8000",
+  "compose_service": "backend",
+  "second_service": {
+    "name": "reports",
+    "trigger": {"method": "GET", "path": "/api/topics/{id}/report"},
+    "expect_when_down": [503]
+  },
   "frontend_url": "http://localhost:8000",
   "realtime": {"type": "sse", "path": "/api/events"},
   "auth": {
