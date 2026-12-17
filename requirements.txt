@@ -6,4 +6,5 @@ python-dotenv==1.2.1
 alembic==1.20.1
 argon2-cffi==25.1.0
 PyJWT==2.15.1
+httpx==0.29.0
 backcheck @ git+https://github.com/bozhedom/backcheck@7ce898bdc33469ca7f2185da42d8d80265dddd21

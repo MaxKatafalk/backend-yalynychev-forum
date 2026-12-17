@@ -1,6 +1,7 @@
 {
   "base_url": "http://localhost:8000",
   "compose_service": "backend",
+  "proxy_url": "http://localhost:8080",
   "second_service": {
     "name": "reports",
     "trigger": {"method": "GET", "path": "/api/topics/{id}/report"},
