@@ -5,6 +5,7 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from .changes import record_change
 from .database import BASE_DIR, SessionLocal
 from .models import Message, Topic, User
 from .storage import UserStore
@@ -72,6 +73,8 @@ def seed():
                     ))
                     message_count += 1
 
+        if topic_count or message_count:
+            record_change(db, "seed.completed", {"topics_added": topic_count, "messages_added": message_count})
         db.commit()
 
     print(f"Тестовые аккаунты: {', '.join(owners)}. Добавлено тем: {topic_count}, сообщений: {message_count}.")

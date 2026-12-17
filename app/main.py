@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .auth import authenticate, create_access_token, get_current_user
+from .broker import lifespan
+from .cache import topic_stats as cached_topic_stats
 from .database import get_db
 from .events import ForumEvents
 from .models import Topic as TopicRecord
@@ -91,6 +93,7 @@ def create_app() -> FastAPI:
     application = FastAPI(
         title="Форум — лабораторная 5",
         version="5.0.0",
+        lifespan=lifespan,
         description=(
             "CRUD тем форума и сообщения внутри тем. Данные хранятся в SQLite и сохраняются после перезапуска. "
             "Статусы: open — открыта, closed — закрыта. "
@@ -230,8 +233,10 @@ def create_app() -> FastAPI:
         "/api/topics/stats", response_model=list[TopicStats],
         tags=["Темы"], summary="Темы по количеству сообщений",
     )
-    def topic_stats(db: Session = Depends(get_db)):
-        return TopicStore(db).stats()
+    def topic_stats(response: Response, db: Session = Depends(get_db)):
+        data, cache_status = cached_topic_stats(db)
+        response.headers["X-Cache"] = cache_status
+        return data
 
     @application.get(
         "/api/topics/{topic_id}", response_model=Topic, tags=["Темы"], summary="Получить тему",

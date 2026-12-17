@@ -109,6 +109,33 @@ class ApiTests(unittest.TestCase):
         response = self.client.get("/auth/me", headers={"Authorization": "Bearer invalid-token"})
         self.assertEqual(response.status_code, 401)
 
+    def test_stats_cache_invalidation(self):
+        topic = self.create_topic()
+        path = "/api/topics/stats"
+        first = self.client.get(path)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.headers["x-cache"], "MISS")
+        second = self.client.get(path)
+        self.assertEqual(second.headers["x-cache"], "HIT")
+        self.assertEqual(second.json(), first.json())
+        response = self.client.post(f"/api/topics/{topic['id']}/messages", auth=self.auth, json={"author": "Иван", "text": "Для статистики"})
+        self.assertEqual(response.status_code, 201)
+        fresh = self.client.get(path)
+        self.assertEqual(fresh.headers["x-cache"], "MISS")
+        row = next(row for row in fresh.json() if row["topic_id"] == topic["id"])
+        self.assertEqual(row["message_count"], 1)
+        self.assertEqual(self.client.get(path).headers["x-cache"], "HIT")
+        response = self.client.patch(f"/api/topics/{topic['id']}", auth=self.auth, json={"title": "Новое название статистики"})
+        self.assertEqual(response.status_code, 200)
+        updated = self.client.get(path)
+        self.assertEqual(updated.headers["x-cache"], "MISS")
+        self.assertTrue(any(row["title"] == "Новое название статистики" for row in updated.json()))
+        self.assertEqual(self.client.delete(f"/api/topics/{topic['id']}", auth=self.auth).status_code, 204)
+        self.topics.remove(topic["id"])
+        removed = self.client.get(path)
+        self.assertEqual(removed.headers["x-cache"], "MISS")
+        self.assertFalse(any(row["topic_id"] == topic["id"] for row in removed.json()))
+
     def test_sse_through_proxy(self):
         title = "SSE-" + uuid4().hex
         ready = threading.Event()
