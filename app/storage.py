@@ -3,6 +3,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .changes import record_change
 from .models import Message, Topic, User
 from .schemas import MessageCreate, TopicCreate, TopicListQuery, TopicPatch, UserRegister
 
@@ -14,6 +15,8 @@ class TopicStore:
     def create(self, data: TopicCreate, owner_id: int) -> Topic:
         topic = Topic(owner_id=owner_id, **data.model_dump())
         self.db.add(topic)
+        self.db.flush()
+        record_change(self.db, "topic.created", {"topic_id": topic.id, "title": topic.title})
         self.db.commit()
         self.db.refresh(topic)
         return topic
@@ -50,11 +53,13 @@ class TopicStore:
             topic.author = data.author
         if data.status is not None:
             topic.status = data.status
+        record_change(self.db, "topic.updated", {"topic_id": topic.id, "title": topic.title})
         self.db.commit()
         self.db.refresh(topic)
         return topic
 
     def delete(self, topic: Topic) -> None:
+        record_change(self.db, "topic.deleted", {"topic_id": topic.id, "title": topic.title})
         self.db.delete(topic)
         self.db.commit()
 
@@ -66,6 +71,10 @@ class MessageStore:
     def create(self, topic_id: int, data: MessageCreate, owner_id: int) -> Message:
         message = Message(topic_id=topic_id, owner_id=owner_id, **data.model_dump())
         self.db.add(message)
+        self.db.flush()
+        record_change(self.db, "message.created", {
+            "topic_id": topic_id, "message_id": message.id, "author": message.author, "text": message.text,
+        })
         self.db.commit()
         self.db.refresh(message)
         return message

@@ -1,5 +1,21 @@
 {
   "base_url": "http://localhost:8000",
+  "compose_service": "backend",
+  "proxy_url": "http://localhost:8080",
+  "cache": {"path": "/api/topics/stats", "header": "X-Cache"},
+  "broker": {
+    "consumer": "notifier",
+    "trigger": {
+      "method": "POST", "path": "/api/topics/{id}/messages",
+      "body": {"author": "Проверка", "text": "Сообщение bc-{tag}"}
+    }
+  },
+  "public_url": null,
+  "second_service": {
+    "name": "reports",
+    "trigger": {"method": "GET", "path": "/api/topics/{id}/report"},
+    "expect_when_down": [503]
+  },
   "frontend_url": "http://localhost:8000",
   "realtime": {"type": "sse", "path": "/api/events"},
   "auth": {

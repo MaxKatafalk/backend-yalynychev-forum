@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import sys
 from pathlib import Path as FilePath
 from time import perf_counter
 from typing import Annotated
@@ -14,10 +15,13 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .auth import authenticate, create_access_token, get_current_user
+from .broker import lifespan
+from .cache import topic_stats as cached_topic_stats
 from .database import get_db
 from .events import ForumEvents
 from .models import Topic as TopicRecord
 from .models import User
+from .reports import create_report
 from .schemas import (
     AccessToken,
     ErrorResponse,
@@ -36,7 +40,7 @@ from .schemas import (
 from .storage import MessageStore, TopicStore, UserStore
 
 
-logging.basicConfig(level=logging.INFO, format="%(message)s")
+logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
 logger = logging.getLogger("forum.requests")
 TopicId = Annotated[int, Path(gt=0, description="Положительный идентификатор темы")]
 NOT_FOUND = {"error": "Тема не найдена", "field": "id"}
@@ -87,8 +91,9 @@ def get_owned_topic(
 
 def create_app() -> FastAPI:
     application = FastAPI(
-        title="Форум — лабораторная 4",
-        version="4.0.0",
+        title="Форум — лабораторная 5",
+        version="5.0.0",
+        lifespan=lifespan,
         description=(
             "CRUD тем форума и сообщения внутри тем. Данные хранятся в SQLite и сохраняются после перезапуска. "
             "Статусы: open — открыта, closed — закрыта. "
@@ -228,8 +233,10 @@ def create_app() -> FastAPI:
         "/api/topics/stats", response_model=list[TopicStats],
         tags=["Темы"], summary="Темы по количеству сообщений",
     )
-    def topic_stats(db: Session = Depends(get_db)):
-        return TopicStore(db).stats()
+    def topic_stats(response: Response, db: Session = Depends(get_db)):
+        data, cache_status = cached_topic_stats(db)
+        response.headers["X-Cache"] = cache_status
+        return data
 
     @application.get(
         "/api/topics/{topic_id}", response_model=Topic, tags=["Темы"], summary="Получить тему",
@@ -306,6 +313,20 @@ def create_app() -> FastAPI:
         if TopicStore(db).get(topic_id) is None:
             raise HTTPException(status_code=404, detail=NOT_FOUND)
         return MessageStore(db).list(topic_id)
+
+    @application.get(
+        "/api/topics/{topic_id}/report", tags=["Отчёты"], summary="Отчёт по обсуждению темы",
+        responses={
+            404: {"model": ErrorResponse, "description": "Тема не найдена"},
+            503: {"model": ErrorResponse, "description": "Сервис отчётов недоступен"},
+        },
+    )
+    def topic_report(topic_id: TopicId, db: Session = Depends(get_db)):
+        topic = TopicStore(db).get(topic_id)
+        if topic is None:
+            raise HTTPException(status_code=404, detail=NOT_FOUND)
+        messages = MessageStore(db).list(topic_id)
+        return create_report(topic, messages)
 
     def custom_openapi():
         if application.openapi_schema is None:

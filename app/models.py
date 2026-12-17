@@ -38,3 +38,17 @@ class User(Base):
         String(8), CheckConstraint("role IN ('user', 'admin')", name="ck_users_role"),
         nullable=False, server_default="user",
     )
+
+
+class CacheVersion(Base):
+    __tablename__ = "cache_version"
+
+    id = Column(Integer, primary_key=True)
+    version = Column(Integer, nullable=False, server_default="0")
+
+
+class OutboxEvent(Base):
+    __tablename__ = "outbox_events"
+
+    id = Column(Integer, primary_key=True)
+    payload = Column(Text, nullable=False)
